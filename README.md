@@ -1,79 +1,52 @@
-# RoomSync - 轻量会议室预约系统
+# MeetingNow
 
-RoomSync 是一款轻量化会议室预约管理系统。项目采用 **Golang (Gin + Gorm)** 作为后端核心，**Vue 3 (TypeScript + Element Plus)** 作为前端展示，实现了从预约发起、自动冲突检测、管理员审批到会议签到的全生命周期闭环管理。
+面向团队的会议室预约系统，使用 Vue 3、TypeScript、Element Plus、Go、Gin、GORM 和 MySQL。界面采用深色毛玻璃风格，支持手机和桌面浏览器。
 
-## 🌟 项目核心亮点 
+## 使用流程
 
-- **高效的时间区间冲突检测算法**:
-  - 核心逻辑基于区间重叠判定：`(start_time < new_end_time AND end_time > new_start_time)`。
-  - 结合数据库索引优化，确保在高并发预约场景下，同一会议室在同一时间段内绝不会出现“一房多订”的情况。
-- **全生命周期状态机管理**:
-  - 系统内置了严谨的状态流转逻辑：`Pending (待审)` -> `Approved (准许)` -> `Checked In (已签到)` -> `Completed (已完成)`。
-  - 针对未按时签到的预约，系统会自动将其标记为 `Expired (已过期)` 并释放资源。
-- **懒加载式状态自动维护 (Lazy Update)**:
-  - 采用“按需更新”策略，在用户查询列表时自动触发过期与完成状态的检查与更新，相比于传统的定时任务，降低了服务器常驻负载，体现了对系统性能的权衡思考。
-- **精细化的预约准入策略**:
-  - **提前量限制**: 支持设置会议室至少需提前多久预约（如提前 12 小时），并在后端强制校验。
-  - **活跃预约上限**: 实现了单个用户在单个房间的活跃预约数量限制（默认 3 条），有效防止资源恶意占用。
-- **人性化的可视化交互**:
-  - **冲突可视化**: 在预约时自动拉取并标红展示已占用时间段。
-  - **智能签到控制**: 按钮动态状态切换，仅在会议开始前后 30 分钟内开放签到，并配有 Tooltip 悬停提示。
+- 管理员新增会议室，设置容量、设备、审批要求和最短提前时间（至少 5 分钟）。
+- 员工筛选会议室，查看当日占用情况，也可以按会议时长寻找下一个空闲时段。表单显示浏览器本地时间。
+- 同一会议室的创建请求使用 MySQL 事务和行锁。待审批、已通过和已签到的有效预约占用时段，首尾相接的两场会议可以连续安排。
+- 每位用户在每间会议室默认最多保有 3 条有效的待审批或已通过预约。管理员可通过、拒绝或撤销预约。
+- 会议开始前后各 30 分钟内可以签到，会议结束后不可签到。查询预约列表时会更新过期和完成状态。
 
-## 🛠️ 技术栈
-| 模块 | 技术实现 |
-| --- | --- |
-| **后端 (Golang)** | Go 1.20+, Gin, GORM, MySQL 8.0, JWT, Bcrypt (加密), Viper (配置管理) |
-| **前端 (Vue 3)** | TypeScript, Vite, Element Plus, Pinia (状态管理), Vue Router, Axios |
-| **安全/规范** | RBAC 权限模型, JWT 鉴权中间件, RESTful API 规范, Git 规范配置 |
+## 本地启动
 
-## 📂 核心功能模块
-1. **认证与授权**: 基于 JWT 的登录注册，首位注册用户自动提权为 Admin。
-2. **会议室管理**: 管理员可配置会议室容量、地点、设备、审批需求及预约限制。
-3. **预约中心**:
-   - 员工可查看会议室大盘及已占用时段。
-   - 支持“我的预约”界面，追踪申请进度。
-4. **审批工作流**: 管理员一键处理申请，支持对已通过预约的“强制撤销”功能。
-5. **签到系统**: 会议现场 60 分钟窗口期内签到，支持二次确认。
+建议使用 MySQL 8、Go 1.25+ 和 Node.js 24。先新建数据库，后端启动时自动创建或更新表结构。
 
-## 🚀 快速启动
-
-### 1. 数据库配置
-1. 创建 MySQL 数据库 `roomsync`。
-
-```MySQL
-CREATE DATABASE roomsync CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```sql
+CREATE DATABASE meetingnow CHARACTER SET utf8mb4;
 ```
 
-2. 修改 `backend/config/config.yaml` 中的 `dsn` 配置。
+在项目根目录打开 PowerShell，将连接串中的用户和密码替换为本机配置。以下随机密钥仅用于本地临时运行，重新生成会使旧登录失效。
 
-### 2. 后端服务
-```bash
-cd backend
-go mod tidy
-go run main.go
+```powershell
+Set-Location backend
+$env:MEETINGNOW_DATABASE_DSN = 'user:password@tcp(127.0.0.1:3306)/meetingnow?charset=utf8mb4&parseTime=true&loc=UTC'
+$env:MEETINGNOW_JWT_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+go run .
 ```
 
-### 3. 前端界面
-```bash
-cd frontend
-npm install
+也可以在已忽略的 `backend/config/config.local.yaml` 设置 `database.dsn` 和 `jwt.secret`，环境变量优先。密钥至少 32 字节。默认端口 8080，可通过 `MEETINGNOW_SERVER_PORT` 修改。更换端口时同步调整前端代理。
+
+另开终端运行前端，访问 Vite 输出的本地地址。
+
+```powershell
+Set-Location frontend
+npm ci
 npm run dev
 ```
 
-## 📂 目录结构
-```text
-RoomSync/
-├── backend/            # 后端 Golang 源码
-│   ├── api/            # 控制器与逻辑 (Handler)
-│   ├── models/         # 数据库模型 (User, Room, Booking)
-│   ├── repository/     # 数据库连接与初始化 (AutoMigrate)
-│   └── utils/          # JWT 签发、响应封装、中间件
-└── frontend/           # 前端 Vue 3 源码
-    └── src/
-        ├── api/        # Axios 封装
-        ├── views/      # 页面 (Login, Register, RoomList, MyBookings, BookingAdmin)
-        └── store/      # Pinia 全局状态
+**首次部署请在开放访问前注册管理员**。空数据库中的第一个账号自动成为管理员，之后注册的账号为员工。生产环境请持久化密钥，将 `/api` 反向代理到后端，并为前端路由配置回退到 `index.html`。
+
+## 验证
+
+在 `backend` 下运行 `go test ./...` 和 `go vet ./...`。在 `frontend` 下运行 `npm run build` 完成类型检查和打包。
+
+端到端测试会写入数据。请使用连接全新临时数据库的本地后端，从项目根目录运行以下命令。
+
+```powershell
+node scripts/smoke.mjs http://127.0.0.1:8080/api --fresh-db
 ```
 
-## 📜 许可证
-MIT License
+测试覆盖管理员与员工注册登录、并发冲突、审批权限、取消、签到和占用列表。每次运行都需要新的空库。

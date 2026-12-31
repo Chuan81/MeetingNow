@@ -2,8 +2,8 @@ package repository
 
 import (
 	"log"
-	"roomsync/config"
-	"roomsync/models"
+	"github.com/Chuan81/MeetingNow/backend/config"
+	"github.com/Chuan81/MeetingNow/backend/models"
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"

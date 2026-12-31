@@ -6,11 +6,11 @@ const service = axios.create({ baseURL: '/api', timeout: 10000 })
 
 service.interceptors.request.use(config => {
   const { token } = useUserStore()
-  if (token && !config.url?.startsWith('/users/')) config.headers.Authorization = 'Bearer ' + token
+  if (token && !['/users/login', '/users/register'].includes(config.url ?? '')) config.headers.Authorization = 'Bearer ' + token
   return config
 })
 
-function fail(code: number, message: string, authorization?: string) {
+function fail(code: number, message: string, authorization?: unknown) {
   const session = useUserStore()
   if (code === 401 && session.token && authorization === 'Bearer ' + session.token) {
     session.logout()

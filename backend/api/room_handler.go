@@ -2,17 +2,18 @@ package api
 
 import (
 	"net/http"
-	"roomsync/models"
-	"roomsync/repository"
-	"roomsync/utils"
+	"github.com/Chuan81/MeetingNow/backend/models"
+	"github.com/Chuan81/MeetingNow/backend/repository"
+	"github.com/Chuan81/MeetingNow/backend/utils"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
 
 type RoomReq struct {
-	Name           string `json:"name" binding:"required"`
-	Capacity       int    `json:"capacity" binding:"required"`
+	Name           string `json:"name" binding:"required,max=100"`
+	Capacity       int    `json:"capacity" binding:"required,gt=0"`
 	Location       string `json:"location"`
 	Equipment      string `json:"equipment"`
 	NeedApproval   bool   `json:"need_approval"`
@@ -41,7 +42,7 @@ func CreateRoom(c *gin.Context) {
 	}
 
 	if err := repository.DB.Create(&room).Error; err != nil {
-		utils.Error(c, http.StatusInternalServerError, "Failed to create room")
+		utils.Error(c, http.StatusInternalServerError, "无法创建会议室，请检查名称是否重复")
 		return
 	}
 	utils.Success(c, room)
@@ -82,6 +83,9 @@ func UpdateRoom(c *gin.Context) {
 	room.Location = req.Location
 	room.Equipment = req.Equipment
 	room.NeedApproval = req.NeedApproval
+	if req.MinAdvanceTime < 5 {
+		req.MinAdvanceTime = 5
+	}
 	room.MinAdvanceTime = req.MinAdvanceTime
 
 	if err := repository.DB.Save(&room).Error; err != nil {
@@ -100,7 +104,7 @@ func DeleteRoom(c *gin.Context) {
 	}
 
 	if err := repository.DB.Delete(&models.Room{}, id).Error; err != nil {
-		utils.Error(c, http.StatusInternalServerError, "Failed to delete room")
+		utils.Error(c, http.StatusInternalServerError, "无法删除会议室，请确认是否有关联预约")
 		return
 	}
 	utils.Success(c, gin.H{"deleted": true})
@@ -114,11 +118,17 @@ func GetRoomBookings(c *gin.Context) {
 		return
 	}
 
-	var bookings []models.Booking
-	// 仅返回已批准或待审批的预约，这些是会占用时间的
-	if err := repository.DB.Where("room_id = ? AND status IN ?", id, []string{"approved", "pending"}).Find(&bookings).Error; err != nil {
-		utils.Error(c, http.StatusInternalServerError, "Failed to fetch room bookings")
-		return
+	var slots []struct {
+		ID        uint      `json:"id"`
+		StartTime time.Time `json:"start_time"`
+		EndTime   time.Time `json:"end_time"`
+		Status    string    `json:"status"`
 	}
-	utils.Success(c, bookings)
+	now := time.Now()
+	err = repository.DB.WithContext(c.Request.Context()).Model(&models.Booking{}).
+		Select("id, start_time, end_time, status").
+		Where("room_id = ? AND end_time > ?", id, now).
+		Where("status = 'checked_in' OR (status IN ('approved', 'pending') AND start_time >= ?)", now.Add(-checkInWindow)).
+		Order("start_time").Find(&slots).Error
+	bookingResponse(c, slots, err)
 }

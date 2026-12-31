@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"roomsync/models"
-	"roomsync/repository"
-	"roomsync/utils"
+	"github.com/Chuan81/MeetingNow/backend/models"
+	"github.com/Chuan81/MeetingNow/backend/repository"
+	"github.com/Chuan81/MeetingNow/backend/utils"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"

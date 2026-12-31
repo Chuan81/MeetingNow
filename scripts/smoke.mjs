@@ -88,4 +88,18 @@ await success('PUT', `/bookings/${booking.id}/approve`, admin, { status: 'approv
 await verify('approved');
 await success('PUT', `/bookings/${booking.id}/cancel`, users[winner]);
 await verify('cancelled');
+const soon = Date.now() + 15 * 60000;
+const next = await success('POST', '/bookings', employee, {
+  ...slot, start_time: new Date(soon).toISOString(), end_time: new Date(soon + 3600000).toISOString(),
+});
+const approve = `/bookings/${next.id}/approve`;
+assert.equal((await request('PUT', approve, employee, { status: 'approved' })).code, 403);
+await success('PUT', approve, admin, { status: 'approved' });
+await success('PUT', `/bookings/${next.id}/checkin`, employee);
+const occupied = await success('GET', `/rooms/${room.id}/bookings`, admin);
+assert.deepEqual(occupied.map(b => b.status), ['checked_in']);
+assert(!('title' in occupied[0]) && !('user_id' in occupied[0]));
+assert.equal((await request('POST', '/bookings', admin, {
+  ...slot, start_time: next.start_time, end_time: next.end_time,
+})).code, 409);
 console.log('MeetingNow smoke passed');

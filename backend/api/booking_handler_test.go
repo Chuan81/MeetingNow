@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"roomsync/models"
+	"github.com/Chuan81/MeetingNow/backend/models"
 )
 
 func TestBookingTransitions(t *testing.T) {

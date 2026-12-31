@@ -2,7 +2,7 @@ package api
 
 import (
 	"net/http"
-	"roomsync/utils"
+	"github.com/Chuan81/MeetingNow/backend/utils"
 	"strings"
 
 	"github.com/gin-gonic/gin"

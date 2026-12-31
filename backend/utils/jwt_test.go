@@ -1,7 +1,7 @@
 package utils
 
 import (
-	"roomsync/config"
+	"github.com/Chuan81/MeetingNow/backend/config"
 	"strings"
 	"testing"
 	"time"
