@@ -1,39 +1,30 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { useUserStore } from '../store/user'
 
-const service = axios.create({
-  baseURL: '/api',
-  timeout: 5000,
+const service = axios.create({ baseURL: '/api', timeout: 10000 })
+
+service.interceptors.request.use(config => {
+  const { token } = useUserStore()
+  if (token && !config.url?.startsWith('/users/')) config.headers.Authorization = 'Bearer ' + token
+  return config
 })
 
-// Request interceptor: add token to header
-service.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token')
-    if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`
-    }
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
+function fail(code: number, message: string, authorization?: string) {
+  const session = useUserStore()
+  if (code === 401 && session.token && authorization === 'Bearer ' + session.token) {
+    session.logout()
+    window.location.replace('/login')
+  } else {
+    ElMessage.error({ message, grouping: true })
   }
-)
+  return Promise.reject(new Error(message))
+}
 
-// Response interceptor: handle errors globally
+// Older servers report business errors in the JSON envelope with HTTP 200.
 service.interceptors.response.use(
-  (response) => {
-    const res = response.data
-    if (res.code !== 0) {
-      ElMessage.error(res.msg || 'Error')
-      return Promise.reject(new Error(res.msg || 'Error'))
-    }
-    return res
-  },
-  (error) => {
-    ElMessage.error(error.message || 'Network Error')
-    return Promise.reject(error)
-  }
+  ({data, config}) => data.code === 0 ? data : fail(data.code, data.msg || '请求失败', config.headers.Authorization),
+  error => fail(error.response?.status, error.response?.data?.msg || '连接失败，请检查网络后重试', error.config?.headers?.Authorization),
 )
 
 export default service

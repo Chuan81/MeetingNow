@@ -3,7 +3,7 @@ backend/bin/
 backend/*.exe
 backend/*.test
 backend/config/config.local.yaml
-backend/go.sum
+/.worktrees/
 
 # === Frontend (Vue 3) ===
 frontend/node_modules/
