@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeToggle from '../components/ThemeToggle.vue'
 import { ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -41,7 +42,7 @@ async function submit() {
 <template>
   <main class="entry">
     <form class="glass auth" @submit.prevent="submit">
-      <div class="brand"><img src="/favicon.svg" alt="">MeetingNow</div>
+      <div class="brand"><img src="/favicon.svg" alt="">MeetingNow<ThemeToggle /></div>
       <h1>{{ register ? '创建账号' : '欢迎回来' }}</h1>
       <p>{{ register ? '注册后即可预约团队会议室' : '登录后预约会议室，管理你的日程' }}</p>
       <label>用户名<input v-model="username" required maxlength="50" autocomplete="username" placeholder="输入用户名"></label>
@@ -58,12 +59,13 @@ async function submit() {
 
 <style scoped>
 .entry { min-height: 100dvh; display:grid; place-items:center; padding:24px 16px; }
+.brand .theme-toggle { margin-left:auto; }
 .auth { width:min(420px,100%); padding:clamp(25px,5vw,44px); border-radius:28px; }
 h1 { margin:36px 0 6px; font-size:30px; }
-p,footer { color:#b6c5d9; font-size:14px; margin:0 0 28px; }
+p,footer { color:var(--el-text-color-secondary); font-size:14px; margin:0 0 28px; }
 label { display:block; margin-top:18px; font-size:14px; }
-input { display:block; width:100%; margin-top:8px; background:#05112466; border:1px solid #ffffff30; color:white; padding:14px; border-radius:12px; font:inherit; }
-input::placeholder { color:#9eafc3; }
+input { display:block; width:100%; margin-top:8px; background:var(--field); border:1px solid var(--el-border-color); color: var(--ink); padding:14px; border-radius:12px; font:inherit; }
+input::placeholder { color:var(--el-text-color-placeholder); }
 input:focus { outline:2px solid var(--el-color-primary); }
 .el-button { width:100%; margin:26px 0 20px; height:46px; font-size:16px; }
 footer { margin:0; text-align:center; }

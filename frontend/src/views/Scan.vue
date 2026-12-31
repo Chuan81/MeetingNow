@@ -140,10 +140,10 @@ onUnmounted(() => {
 header { display: flex; align-items: center; justify-content: space-between; }
 h1 { margin: 0; font-size: 28px; }
 h2 { font-size: 21px; margin: 10px 0; }
-p { line-height: 1.7; color: #bfd0e4; }
+p { line-height: 1.7; color: var(--el-text-color-secondary); }
 .glass { padding: 22px; margin: 18px 0; }
 article .el-button { width: 100%; }
 span, a, [role="status"] { color: var(--el-color-primary); }
-[role="alert"] { color: #ffbc9c; }
+[role="alert"] { color: var(--danger); }
 a { display: inline-block; padding: 10px 0; }
 </style>

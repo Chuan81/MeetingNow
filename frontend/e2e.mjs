@@ -35,6 +35,12 @@ async function login(name, path) {
   const ready = p.waitForEvent('websocket', ws => ws.url().endsWith('/api/events'))
     .then(ws => ws.waitForEvent('framereceived', frame => frame.payload === 'ready'))
   await p.goto(origin + path)
+  if (name === 'manager') {
+    await p.getByRole('button', { name: '切换到浅色主题' }).click()
+    await p.reload()
+    await p.getByRole('button', { name: '切换到深色主题' }).waitFor()
+    assert.equal(await p.locator('html').evaluate(el => getComputedStyle(el).colorScheme), 'light')
+  }
   await p.locator('input[autocomplete=username]').fill(name)
   await p.locator('input[type=password]').fill(password)
   await p.getByRole('button', { name: '登录' }).click()
@@ -84,8 +90,17 @@ try {
   assert(calendar.includes('SUMMARY:每周设计评审'))
   await manager.getByRole('link', { name: '审计', exact: true }).click()
   await manager.getByText('/api/bookings', { exact: false }).first().waitFor()
+  const second = await manager.context().newPage()
+  await second.goto(origin + '/rooms')
+  await second.getByRole('button', { name: '切换到深色主题' }).waitFor()
+  await manager.getByRole('button', { name: '切换到深色主题' }).click()
+  await second.getByRole('button', { name: '切换到浅色主题' }).waitFor()
+  assert.equal(await second.locator('html').evaluate(el => getComputedStyle(el).colorScheme), 'dark')
+  await mobile.getByRole('button', { name: '切换到浅色主题' }).click()
+  await mobile.getByRole('button', { name: '切换到深色主题' }).waitFor()
+  assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth), 390)
   assert.deepEqual(errors, [])
-  console.log('Browser smoke passed: dashboard, QR, authenticated WS, check-in, timeline drag, recurrence, ICS, audit')
+  console.log('Browser smoke passed: dashboard, QR, authenticated WS, check-in, timeline drag, recurrence, ICS, audit, theme persistence and sync')
 } finally {
   await browser.close()
 }

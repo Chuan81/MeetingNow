@@ -4,6 +4,7 @@ import { useUserStore } from './store/user'
 import { SwitchButton } from '@element-plus/icons-vue'
 
 import { useRealtime } from './realtime'
+import ThemeToggle from './components/ThemeToggle.vue'
 import Notifications from './components/Notifications.vue'
 
 useRealtime()
@@ -28,6 +29,7 @@ function logout() {
         <RouterLink v-if="session.user.role === 'admin'" to="/admin/audit">审计</RouterLink>
       </nav>
       <div class="profile">
+        <ThemeToggle />
         <Notifications />
         <span>{{ session.user.username }}</span>
         <el-button text circle :icon="SwitchButton" aria-label="退出登录" title="退出登录" @click="logout" />

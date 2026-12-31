@@ -130,21 +130,21 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.door { font-variant-numeric: tabular-nums; color: #c4d4e7; }
+.door { font-variant-numeric: tabular-nums; color: var(--el-text-color-secondary); }
 .full, .door:fullscreen {
   position: fixed; inset: 0; z-index: 2000; overflow: auto; padding: 4vw;
-  background: radial-gradient(ellipse at top left, #18485a, #0b1322 70%);
+  background: radial-gradient(ellipse at top left, var(--door-glow), var(--canvas) 70%);
 }
 header, .slot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 header { margin-bottom: 20px; font-size: clamp(16px, 2vw, 28px); }
 .layout { display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; align-items: start; }
 article, aside { min-width: 0; padding: clamp(20px, 3vw, 54px); font-size: clamp(16px, 1.5vw, 24px); }
-h1, h2 { color: white; overflow-wrap: anywhere; }
+h1, h2 { color: var(--ink); overflow-wrap: anywhere; }
 h1 { font-size: clamp(32px, 5vw, 96px); margin: 12px 0; }
 strong { display: inline-block; color: var(--el-color-primary); font-size: 1.65em; margin-right: 16px; }
-.occupied { color: #ffcc89; }
+.occupied { color: var(--warning); }
 h2 { font-size: 1.15em; margin: 1.6em 0 .6em; }
-.slot { border-top: 1px solid #ffffff24; padding: 14px 0; }
+.slot { border-top: 1px solid var(--line); padding: 14px 0; }
 aside { text-align: center; position: sticky; top: 20px; }
 img { width: min(100%, 42vh); border-radius: 12px; display: block; margin: auto; }
 @media (max-width: 700px) {

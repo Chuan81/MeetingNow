@@ -173,13 +173,10 @@ onUnmounted(() => window.clearInterval(timer))
 
 <style scoped>
 .bookings {
-  color: #fff;
+  color: var(--ink);
   font-size: 14px;
   line-height: 1.6;
   container-type: inline-size;
-  --muted: #b6c5d9;
-  --line: rgba(255, 255, 255, .13);
-  --surface: rgba(255, 255, 255, .06);
 }
 header, .tools, .actions {
   display: flex;
@@ -191,12 +188,11 @@ header { justify-content: space-between; margin-bottom: 18px; }
 h1, h2, p { margin: 0; color: inherit; }
 h1 { font-size: 24px; }
 h2 { font-size: 16px; }
-p { margin-top: 4px; color: var(--muted); font-size: 13px; }
+p { margin-top: 4px; color: var(--el-text-color-secondary); font-size: 13px; }
 header p { color: var(--el-color-primary); }
 button, select {
-  color-scheme: dark;
   font: inherit;
-  color: #fff;
+  color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -204,17 +200,18 @@ button, select {
   padding: 6px 14px;
   cursor: pointer;
 }
+option { background:var(--el-bg-color-overlay); }
 button:enabled:hover, select:hover { border-color: var(--el-color-primary); }
 button:focus-visible, select:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 .primary {
   background: var(--el-color-primary);
   border-color: transparent;
-  color: #0b1322;
+  color: var(--on-primary);
   font-weight: 600;
 }
 .primary:enabled:hover { filter: brightness(1.1); }
-.danger, .error { color: #ffabb4; }
+.danger, .error { color: var(--danger); }
 .danger:enabled:hover { border-color: currentColor; }
 .error { margin-bottom: 12px; }
 .card { border-radius: 14px; overflow: hidden; }
@@ -231,19 +228,19 @@ article:hover { background: var(--surface); }
 .schedule { font-variant-numeric: tabular-nums; }
 .badge {
   justify-self: end;
-  color: var(--muted);
+  color: var(--el-text-color-secondary);
   background: var(--surface);
   border-radius: 14px;
   padding: 3px 12px;
   font-size: 13px;
   white-space: nowrap;
 }
-.pending { color: #ffda89; background: rgba(255, 191, 75, .12); }
+.pending { color: var(--warning); background: rgba(255, 191, 75, .12); }
 .approved { color: var(--el-color-primary); background: rgba(45, 225, 224, .1); }
-.checked_in { color: #84efbe; background: rgba(65, 224, 155, .12); }
-.rejected, .expired { color: #ffabb4; background: rgba(255, 111, 135, .12); }
-.actions { justify-content: flex-end; color: var(--muted); }
-.empty { text-align: center; padding: 48px 12px; color: var(--muted); }
+.checked_in { color: var(--success); background: rgba(65, 224, 155, .12); }
+.rejected, .expired { color: var(--danger); background: rgba(255, 111, 135, .12); }
+.actions { justify-content: flex-end; color: var(--el-text-color-secondary); }
+.empty { text-align: center; padding: 48px 12px; color: var(--el-text-color-secondary); }
 .empty button { display: block; margin: 12px auto 0; }
 @container (max-width: 760px) {
   article { grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 16px; }

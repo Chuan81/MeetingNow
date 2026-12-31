@@ -174,11 +174,10 @@ async function removeRoom(room: Room) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
-  color: #fff;
+  color: var(--ink);
   text-align: left;
   font-size: 14px;
   line-height: 1.6;
-  color-scheme: dark;
 }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 h1, h2 { margin: 0; color: inherit; font-weight: 650; letter-spacing: normal; }
@@ -191,14 +190,14 @@ h2 { font-size: 18px; line-height: 1.4; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
 .card { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
 .card:hover { box-shadow: 0 0 0 1px var(--el-color-primary-light-5); }
-.badge { flex: none; background: rgba(255,255,255,.06); color: var(--el-color-primary); font-size: 12px; border-radius: 20px; padding: 3px 10px; }
-.pending { color: #ffd08a; background: rgba(255,255,255,.06); }
-.muted { color: #b6c5d9; }
+.badge { flex: none; background: var(--surface); color: var(--el-color-primary); font-size: 12px; border-radius: 20px; padding: 3px 10px; }
+.pending { color: var(--warning); background: var(--surface); }
+.muted { color: var(--el-text-color-secondary); }
 .el-icon { vertical-align: -2px; color: var(--el-color-primary); }
 .door-link { color: var(--el-color-primary); text-decoration:none; }
-.actions { border-top: 1px solid rgba(255,255,255,.12); padding-top: 14px; margin-top: auto; }
+.actions { border-top: 1px solid var(--line); padding-top: 14px; margin-top: auto; }
 .actions .el-button:last-child { margin-left: auto; }
-[role="alert"] { color: #ffabb1; }
+[role="alert"] { color: var(--danger); }
 @media (max-width: 700px) {
   .filters { grid-template-columns: 1fr auto; gap: 10px; }
   .filters .el-input { grid-column: 1 / -1; }

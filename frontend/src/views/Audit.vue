@@ -124,11 +124,11 @@ form .el-button { margin: 0; }
 .records p { text-align: center; padding: 32px 0; }
 .row {
   display: grid; grid-template-columns: 180px 1fr 2fr 100px; gap: 12px;
-  padding: 14px 0; align-items: center; border-bottom: 1px solid #ffffff1c;
+  padding: 14px 0; align-items: center; border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 code b, .row:not(.headings) > :last-child { color: var(--el-color-primary); }
-.row:not(.headings) > .error:last-child { color: #ffaba5; }
+.row:not(.headings) > .error:last-child { color: var(--danger); }
 .el-pagination { justify-content: center; flex-wrap: wrap; }
 @media (max-width: 800px) {
   form, .row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

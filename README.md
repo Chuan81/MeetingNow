@@ -1,4 +1,4 @@
-# MeetingNow 2.0
+# MeetingNow 2.1
 
 [![CI](https://github.com/Chuan81/MeetingNow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chuan81/MeetingNow/actions/workflows/ci.yml)
 [![Backend coverage minimum 80%](https://img.shields.io/badge/backend%20coverage%20gate-80%25-147d72)](docs/testing.md)
@@ -22,7 +22,13 @@ bash deploy/install.sh
 
 默认仅监听 [127.0.0.1:8080](http://127.0.0.1:8080)。**空库首位注册用户自动成为管理员，请先完成注册，再配置外部访问。** 手机扫码和门牌应使用同一个可访问的 HTTPS 域名。升级、备份、恢复和裸机部署请看[部署手册](docs/deployment.md)。
 
-## 2.0 功能
+## 2.1 浅色主题
+
+点击登录页或顶栏的太阳按钮切换到浅色，点击月亮恢复深色。首次访问沿用深色。主题保存在当前浏览器，同一站点的标签页会同步切换。
+
+![浅色主题下的会议室日程，使用模拟数据](docs/media/light-theme.png)
+
+## 功能
 
 - **工作台**　显示当前空闲、今日场次、待审批和时段占用率。管理员另有七天用量、热门时段和爽约估算。
 - **日程**　点选或拖选空白时段。输入参会人数后，优先推荐能容纳参会者且有空档的较小房间。

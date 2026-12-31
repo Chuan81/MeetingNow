@@ -168,16 +168,16 @@ async function submit() {
 </template>
 
 <style scoped>
-.booking { display: grid; gap: 12px; color: #b6c5d9; line-height: 1.6; overflow-wrap: anywhere; }
-strong { font-size: 18px; color: white; }
+.booking { display: grid; gap: 12px; color: var(--el-text-color-secondary); line-height: 1.6; overflow-wrap: anywhere; }
+strong { font-size: 18px; color: var(--ink); }
 .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
-label { display: grid; gap: 5px; color: white; min-width: 0; }
-input, select, .schedule { background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px; }
-option { background:#16263b; }
-input, select { color-scheme: dark; color: white; border: 1px solid rgba(255,255,255,.18); width: 100%; min-width: 0; box-sizing: border-box; }
+label { display: grid; gap: 5px; color: var(--ink); min-width: 0; }
+input, select, .schedule { background: var(--surface); border-radius: 10px; padding: 10px; }
+option { background:var(--el-bg-color-overlay); }
+input, select { color: var(--ink); border: 1px solid var(--el-border-color); width: 100%; min-width: 0; box-sizing: border-box; }
 .options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .options .el-button { margin: 0; flex: auto; }
 .schedule .el-button { flex: none; }
 .slots { max-height: 104px; overflow: auto; font-variant-numeric: tabular-nums; }
-[role="alert"] { color: #ffabb1; }
+[role="alert"] { color: var(--danger); }
 </style>

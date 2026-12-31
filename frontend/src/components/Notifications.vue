@@ -208,13 +208,13 @@ watch(() => store.user?.role && store.user.id, (id, _, onCleanup) => {
 </template>
 
 <style scoped>
-:global(.el-popover.meeting-inbox.glass) { background:rgba(18,32,51,.97); border-radius:16px; }
+:global(.el-popover.meeting-inbox.glass) { background:var(--overlay); border-radius:16px; }
 .bell :deep(span) { overflow:visible; }
 .heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .messages { max-height:min(54dvh,420px); overflow:auto; margin-top:10px; }
-button { display:block; width:100%; text-align:left; padding:12px 6px; border:0; border-top:1px solid #ffffff18;
+button { display:block; width:100%; text-align:left; padding:12px 6px; border:0; border-top:1px solid var(--line);
   color:var(--el-text-color-secondary); background:transparent; cursor:pointer; line-height:1.65; overflow-wrap:anywhere; }
-button:hover { background:#ffffff09; }
+button:hover { background:var(--surface); }
 time { flex-shrink:0; font-size:12px; }
 .unread strong, a { color:var(--el-color-primary); }
 .unread strong::before { content:'● '; font-size:10px; }
