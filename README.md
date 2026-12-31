@@ -1,22 +1,42 @@
-# MeetingNow
+# MeetingNow 2.0
 
 [![CI](https://github.com/Chuan81/MeetingNow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chuan81/MeetingNow/actions/workflows/ci.yml)
 [![Backend coverage minimum 80%](https://img.shields.io/badge/backend%20coverage%20gate-80%25-147d72)](docs/testing.md)
 [![Booking coverage minimum 90%](https://img.shields.io/badge/booking%20coverage%20gate-90%25-147d72)](docs/testing.md)
 
-面向团队的会议室预约系统，使用 Vue 3、TypeScript、Element Plus、Go、Gin、GORM 和 MySQL。界面采用深色毛玻璃风格，支持手机和桌面浏览器。
+在日程上拖选会议时间，按人数、设备和空闲时段找房间。团队成员可从门牌扫码签到，管理员可以查看审批、近七天使用统计和操作审计。
 
-[使用指南](docs/guide.md) · [部署与维护](docs/deployment.md) · [HTTP 接口](docs/api.md) · [后端测试](docs/testing.md)
+[使用指南](docs/guide.md) · [Linux 部署](docs/deployment.md) · [OpenAPI](docs/openapi.yaml) · [接口说明](docs/api.md) · [测试](docs/testing.md) · [发布](docs/release.md)
 
-## 操作演示
+![在日程上拖选时段并提交周期预约](docs/media/timeline.gif)
 
-按设备筛选会议室，设置会议时长并提交预约。以下动图录制自本地生产构建，使用虚构账号与模拟数据。
+## Linux 快速部署
 
-![筛选会议室并预约](docs/media/reserve.gif)
+在已安装 Docker Engine 和 Compose v2 的 Linux 主机上运行以下命令。安装脚本会生成独立随机密钥、构建镜像并等待 MySQL、Go API 和 Nginx 通过健康检查。
+
+```bash
+git clone https://github.com/Chuan81/MeetingNow.git
+cd MeetingNow
+bash deploy/install.sh
+```
+
+默认仅监听 [127.0.0.1:8080](http://127.0.0.1:8080)。**空库首位注册用户自动成为管理员，请先完成注册，再配置外部访问。** 手机扫码和门牌应使用同一个可访问的 HTTPS 域名。升级、备份、恢复和裸机部署请看[部署手册](docs/deployment.md)。
+
+## 2.0 功能
+
+- **工作台**　显示当前空闲、今日场次、待审批和时段占用率。管理员另有七天用量、热门时段和爽约估算。
+- **日程**　点选或拖选空白时段。输入参会人数后，优先推荐能容纳参会者且有空档的较小房间。
+- **每周预约**　共 2 或 3 次，包含首次。所有场次在同一事务中检查和写入，任一场冲突都会回滚。
+- **会议室门牌**　显示当前状态、未来 24 小时安排和签到二维码，不展示会议主题或申请人。
+- **实时更新**　WebSocket 推送变更提示，掉线后使用轮询。站内消息提示审批变化及临近会议，已通过的预约支持导出 ICS。
+- **操作审计**　管理员按用户名、操作对象、请求方法和业务结果筛选预约与会议室写操作。
 
 <details>
-<summary>查看签到和管理员审批演示</summary>
+<summary>查看会议室筛选、签到与审批演示</summary>
 
+动图使用本地构建和模拟数据。以下三段保留旧版导航布局。
+
+![筛选会议室并预约](docs/media/reserve.gif)
 ### 会议签到
 
 ![确认签到](docs/media/checkin.gif)
@@ -35,7 +55,7 @@
 - 每位用户在每间会议室默认最多保有 3 条有效的待审批或已通过预约。管理员可通过、拒绝或撤销预约。
 - 会议开始前后各 30 分钟内可以签到，会议结束后不可签到。查询预约列表时会更新过期和完成状态。
 
-## 本地启动
+## 本地开发（PowerShell 示例）
 
 建议使用 MySQL 8、Go 1.25+ 和 Node.js 24。先新建数据库，后端启动时自动创建或更新表结构。
 

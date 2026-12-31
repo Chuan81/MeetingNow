@@ -100,3 +100,32 @@ location / {
 - 未登录访问 `/api/rooms` 应收到 JSON 且业务码为 401。若收到 HTML，检查代理匹配顺序。
 - 检查登录、建房、两人争抢同一时段、审批和签到。自动验证方法见[首页验证步骤](../README.md#验证)。冒烟测试只适用于全新临时库。
 - 回滚时停止写入，保留故障现场的数据库副本，恢复同一发布批次的前端、后端和配置。若表结构不兼容，先在隔离环境验证备份恢复及增量数据处理，再切换流量。
+
+## 2.0 运维
+
+首次部署可直接运行 `bash deploy/install.sh`。在干净的 main 分支上运行 `bash deploy/update.sh` 会拉取 origin/main，检查能否快进，完成备份后快进并重建服务。请另行保存密钥。升级前确认旧库的时间字段与 DSN 时区一致。
+
+启动时按 `schema_migrations` 中的版本记录执行迁移。版本 1 建立原有用户、房间、预约结构，版本 2 新增审计表和日程复合索引。升级大表时预留维护窗口，先启动一个后端实例完成迁移。WebSocket 的变更通知只在当前进程广播，默认部署使用单个后端实例。
+
+### 启用每日备份
+
+可选的 systemd 定时器默认在本机时间 03:00 运行，关机错过后会补跑。以下示例假定部署目录为 `/opt/MeetingNow` 且只有受信任的运维人员能修改其中的脚本和配置。若路径不同，先修改 service 文件的 WorkingDirectory 和 ExecStart。备份不会自动删除，请按容量和保留策略归档。
+
+```bash
+sudo install -m 0644 deploy/meetingnow-backup.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now meetingnow-backup.timer
+sudo systemctl start meetingnow-backup.service
+sudo systemctl list-timers meetingnow-backup.timer
+```
+
+### 裸机 API 常驻服务
+
+如使用上面的手动部署方式，可选用 `deploy/meetingnow.service`。先创建无登录权限的 meetingnow 系统用户和同名组，将二进制放到 `/opt/MeetingNow/backend/meetingnow`，确保服务用户可以读取并执行。将后端环境变量写入仅 root 可读的 `/etc/meetingnow/backend.env`，每行一项，使用 `KEY=value` 格式。该文件和 Compose 的 .env 用途不同。
+
+```bash
+sudo install -m 0644 deploy/meetingnow.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now meetingnow.service
+sudo systemctl status meetingnow.service
+```

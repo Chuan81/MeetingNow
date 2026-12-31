@@ -47,6 +47,7 @@ function validateTime() {
   if (!Number.isFinite(from.value) || !Number.isFinite(to.value)) return '请选择完整的开始和结束时间'
   if (to.value <= from.value) return '结束时间须晚于开始时间'
   if (from.value < earliest()) return '最早可预约 ' + local(Math.ceil(earliest() / minute) * minute).replace('T', ' ')
+  if (weeks.value > 1 && to.value - from.value > 7 * 86400000) return '重复预约的时长不能超过一周'
   for (let i = 0; i < weeks.value; i++) {
     const offset = i * 7 * 86400000
     const conflict = slots.value.find(slot => slot.start < to.value + offset && slot.end > from.value + offset)
@@ -78,7 +79,12 @@ useRefresh(() => { if (!saving.value) void refresh() })
 function suggest() {
   const duration = to.value > from.value ? to.value - from.value : 60 * minute
   let candidate = Math.max(from.value || 0, Math.ceil((earliest() + minute) / minute) * minute)
-  for (const slot of slots.value) {
+  // Shift later weeks back onto week one before searching for a shared gap.
+  const conflicts = Array.from({ length: weeks.value }, (_, i) => {
+    const offset = i * 7 * 86400000
+    return slots.value.map(slot => ({ start: slot.start - offset, end: slot.end - offset }))
+  }).flat().sort((a, b) => a.start - b.start)
+  for (const slot of conflicts) {
     if (slot.start >= candidate + duration) break
     if (slot.end > candidate) candidate = Math.ceil(slot.end / minute) * minute
   }

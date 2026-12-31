@@ -163,7 +163,12 @@ watch(date, () => {
 let timer: number
 onMounted(() => {
   load()
-  timer = window.setInterval(() => { now.value = Date.now() }, 15000)
+  timer = window.setInterval(() => {
+    const previous = now.value
+    now.value = Date.now()
+    // A no-show can release a room without any write from another client.
+    if (today.value && !loading.value && !anchor.value && Math.floor(previous / minute) !== Math.floor(now.value / minute)) void load()
+  }, 15000)
   window.addEventListener('meetingnow:refresh', load)
 })
 onUnmounted(() => {

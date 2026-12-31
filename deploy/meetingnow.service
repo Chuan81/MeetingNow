@@ -1,0 +1,21 @@
+[Unit]
+Description=MeetingNow API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=meetingnow
+Group=meetingnow
+WorkingDirectory=/opt/MeetingNow/backend
+EnvironmentFile=/etc/meetingnow/backend.env
+Environment=GIN_MODE=release
+ExecStart=/opt/MeetingNow/backend/meetingnow
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -76,9 +76,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Start the Linux deployment with an empty database
         run: |
-          bash deploy/init-env.sh
-          docker compose config --quiet
-          docker compose up -d --build --wait --wait-timeout 180
+          for script in deploy/*.sh; do bash -n "$script"; done
+          bash deploy/install.sh
           curl -fsS http://127.0.0.1:8080/api/health
       - name: Exercise booking, QR check-in and WebSocket updates in Chrome
         working-directory: frontend

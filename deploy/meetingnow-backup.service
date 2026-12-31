@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the MeetingNow Compose database
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/MeetingNow
+ExecStart=/usr/bin/bash /opt/MeetingNow/deploy/backup.sh
+UMask=0077

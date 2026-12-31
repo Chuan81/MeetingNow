@@ -10,6 +10,19 @@
 {"code":409,"msg":"该时段已有预约","data":null}
 ```
 
+## 2.0 接口
+
+[OpenAPI 3.0.3 定义](openapi.yaml)包含请求体和响应结构。以下路径同样以 `/api` 开头。
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | /health | 无需登录。数据库可用时返回 HTTP 200，不可用时返回 503，响应体为 status 对象。 |
+| GET | /schedule | 登录后传 start 和 end 两个 RFC 3339 时间。最多 192 小时，返回房间数组及各自的 slots，不含主题和用户。 |
+| GET | /events | WebSocket 握手。5 秒内首帧发送原始 JWT，收到 ready 后监听 refresh 并重新请求数据。收到 ping 应回复 pong。 |
+| GET | /admin/audit | 管理员按 page、page_size、username、method、resource 和 result 查询审计。 |
+
+创建预约可传 `repeat_weeks`。省略、0 或 1 表示单次，2 或 3 表示包括首次的总周数。响应保持单个首场预约对象，通过个人列表读取全部场次。
+
 ## 路由
 
 | 方法 | 路径 | 访问权限与参数 |
