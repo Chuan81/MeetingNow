@@ -1,206 +1,205 @@
-<template>
-  <div class="layout">
-    <el-header class="header">
-      <div class="logo">RoomSync</div>
-      <div class="nav-links">
-        <el-button link type="primary">会议室大盘</el-button>
-        <el-button link @click="$router.push('/my/bookings')">我的预约</el-button>
-        <el-button v-if="isAdmin" link @click="$router.push('/admin/bookings')">审批管理</el-button>
-      </div>
-      <div class="user-info">
-        <span>{{ userStore.user?.username }} ({{ userStore.user?.role }})</span>
-        <el-button link @click="handleLogout">退出</el-button>
-      </div>
-    </el-header>
-
-    <el-main class="main">
-      <div class="toolbar">
-        <h3>会议室大盘</h3>
-        <el-button v-if="isAdmin" type="primary" @click="showAddDialog = true">新增会议室</el-button>
-      </div>
-
-      <el-row :gutter="20">
-        <el-col v-for="room in rooms" :key="room.id" :span="8">
-          <el-card class="room-card" shadow="hover">
-            <template #header>
-              <div class="card-header">
-                <span>{{ room.name }}</span>
-                <el-tag :type="room.need_approval ? 'warning' : 'success'">
-                  {{ room.need_approval ? '需审核' : '免审核' }}
-                </el-tag>
-              </div>
-            </template>
-            <p><strong>容量:</strong> {{ room.capacity }}人</p>
-            <p><strong>地点:</strong> {{ room.location }}</p>
-            <p><strong>设备:</strong> {{ room.equipment || '无' }}</p>
-            <p><strong>提前预约:</strong> 至少 {{ room.min_advance_time }} 分钟</p>
-            <div class="actions">
-              <el-button type="primary" @click="openBooking(room)">立即预约</el-button>
-              <el-button v-if="isAdmin" type="danger" link @click="handleDelete(room.id)">删除</el-button>
-            </div>
-          </el-card>
-        </el-col>
-      </el-row>
-    </el-main>
-
-    <!-- 预约对话框 -->
-    <el-dialog v-model="showBookingDialog" title="发起预约" width="550px">
-      <div v-if="busySlots.length > 0" class="busy-info">
-        <p style="color: #f56c6c; font-size: 14px; margin-bottom: 10px;">
-          <strong>注意：以下时间段已被占用（标红）：</strong>
-        </p>
-        <div class="busy-list">
-          <el-tag v-for="slot in busySlots" :key="slot.id" type="danger" effect="dark" class="slot-tag">
-            {{ formatTime(slot.start_time) }} 至 {{ formatTime(slot.end_time) }}
-          </el-tag>
-        </div>
-      </div>
-      <el-divider v-if="busySlots.length > 0" />
-      
-      <el-form :model="bookingForm" label-width="80px">
-        <el-form-item label="会议名称">
-          <el-input v-model="bookingForm.title" />
-        </el-form-item>
-        <el-form-item label="时间段">
-          <el-date-picker
-            v-model="bookingTime"
-            type="datetimerange"
-            range-separator="至"
-            start-placeholder="开始"
-            end-placeholder="结束"
-            value-format="YYYY-MM-DDTHH:mm:ssZ"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showBookingDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleBooking">确认预约</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 新增会议室对话框 -->
-    <el-dialog v-model="showAddDialog" title="新增会议室" width="500px">
-      <el-form :model="roomForm" label-width="100px">
-        <el-form-item label="名称"><el-input v-model="roomForm.name" /></el-form-item>
-        <el-form-item label="容量"><el-input-number v-model="roomForm.capacity" :min="1" /></el-form-item>
-        <el-form-item label="地点"><el-input v-model="roomForm.location" /></el-form-item>
-        <el-form-item label="设备"><el-input v-model="roomForm.equipment" /></el-form-item>
-        <el-form-item label="提前预约(分)">
-          <el-input-number v-model="roomForm.min_advance_time" :min="5" />
-        </el-form-item>
-        <el-form-item label="需要审批"><el-switch v-model="roomForm.need_approval" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="showAddDialog = false">取消</el-button>
-        <el-button type="primary" @click="handleAddRoom">创建</el-button>
-      </template>
-    </el-dialog>
-  </div>
-</template>
-
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useUserStore } from '@/store/user'
-import request from '@/api'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Location, Search, Clock, OfficeBuilding } from '@element-plus/icons-vue'
+import request from '../api'
+import { useUserStore } from '../store/user'
+import RoomBooking from '../components/RoomBooking.vue'
 
-const router = useRouter()
-const userStore = useUserStore()
-const isAdmin = computed(() => userStore.user?.role === 'admin')
-
-const rooms = ref<any[]>([])
-const busySlots = ref<any[]>([])
-const showBookingDialog = ref(false)
-const showAddDialog = ref(false)
-const selectedRoom = ref<any>(null)
-
-const bookingForm = ref({ title: '' })
-const bookingTime = ref<[string, string]>(['', ''])
-
-const roomForm = ref({
-  name: '',
-  capacity: 10,
-  location: '',
-  equipment: '',
-  need_approval: false,
-  min_advance_time: 720,
+const defaults = () => ({
+  name: '', capacity: 10, location: '', equipment: '',
+  need_approval: false, min_advance_time: 720,
+})
+type Room = ReturnType<typeof defaults> & { id: number; status: string }
+const user = useUserStore()
+const admin = computed(() => user.user?.role === 'admin')
+const rooms = ref<Room[]>([])
+const selected = ref<Room>()
+const loading = ref(true)
+const failed = ref(false)
+const keyword = ref('')
+const people = ref<number>()
+const instant = ref(false)
+const filtered = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  return rooms.value.filter(room =>
+    [room.name, room.location, room.equipment].join(' ').toLowerCase().includes(query)
+    && room.capacity >= (people.value || 0)
+    && (!instant.value || (!room.need_approval && room.status !== 'maintenance')))
 })
 
-const fetchRooms = async () => {
-  const res = await request.get('/rooms')
-  rooms.value = res.data
+function reset() {
+  keyword.value = ''
+  people.value = undefined
+  instant.value = false
 }
 
-const handleLogout = () => {
-  userStore.logout()
-  router.push('/login')
-}
-
-const openBooking = async (room: any) => {
-  selectedRoom.value = room
-  busySlots.value = []
+async function load() {
+  loading.value = true
+  failed.value = false
   try {
-    const res = await request.get(`/rooms/${room.id}/bookings`)
-    busySlots.value = res.data
-  } catch (error) {}
-  showBookingDialog.value = true
-}
-
-const formatTime = (time: string) => {
-  return new Date(time).toLocaleString('zh-CN', {
-    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'
-  })
-}
-
-const handleBooking = async () => {
-  if (!bookingTime.value || bookingTime.value.length < 2) {
-    return ElMessage.warning('请选择时间段')
+    rooms.value = (await request.get<Room[]>('/rooms')).data || []
+  } catch {
+    failed.value = true
+  } finally {
+    loading.value = false
   }
+}
+onMounted(load)
+
+const adding = ref(false)
+const saving = ref(false)
+const draft = ref(defaults())
+const addError = ref('')
+function openAdd() {
+  draft.value = defaults()
+  addError.value = ''
+  adding.value = true
+}
+
+async function createRoom() {
+  if (saving.value) return
+  const room = draft.value
+  if (!room.name.trim() || !(room.capacity >= 1) || !(room.min_advance_time >= 5)) {
+    addError.value = '请填写名称、至少 1 人的容量和至少 5 分钟的提前量。'
+    return
+  }
+  saving.value = true
+  addError.value = ''
   try {
-    await request.post('/bookings', {
-      room_id: selectedRoom.value.id,
-      title: bookingForm.value.title,
-      start_time: bookingTime.value[0],
-      end_time: bookingTime.value[1],
+    await request.post('/rooms', { ...room, name: room.name.trim() })
+    adding.value = false
+    ElMessage.success('会议室已创建')
+    reset()
+    await load()
+  } catch {
+    addError.value = '创建失败，请检查名称是否重复或稍后重试。'
+  } finally {
+    saving.value = false
+  }
+}
+
+const removing = ref<number>()
+async function removeRoom(room: Room) {
+  try {
+    await ElMessageBox.confirm('确定删除「' + room.name + '」吗？删除后无法恢复。', '删除会议室', {
+      confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning',
     })
-    ElMessage.success('预约成功')
-    showBookingDialog.value = false
-  } catch (error) {}
+  } catch {
+    return
+  }
+  removing.value = room.id
+  try {
+    await request.delete('/rooms/' + room.id)
+    rooms.value = rooms.value.filter(item => item.id !== room.id)
+    ElMessage.success('会议室已删除')
+  } catch {
+    ElMessage.error('删除失败，请稍后重试')
+  } finally {
+    removing.value = undefined
+  }
 }
-
-const handleAddRoom = async () => {
-  await request.post('/rooms', roomForm.value)
-  ElMessage.success('创建成功')
-  showAddDialog.value = false
-  fetchRooms()
-}
-
-const handleDelete = (id: number) => {
-  ElMessageBox.confirm('确定删除该会议室吗？', '警告', { type: 'warning' }).then(async () => {
-    await request.delete(`/rooms/${id}`)
-    ElMessage.success('已删除')
-    fetchRooms()
-  })
-}
-
-onMounted(fetchRooms)
 </script>
 
+<template>
+  <section class="rooms">
+    <div class="row">
+      <h1>会议室预约</h1>
+      <el-button v-if="admin" type="primary" :disabled="loading" @click="openAdd">新增会议室</el-button>
+    </div>
+    <div class="glass panel filters">
+      <el-input v-model="keyword" clearable :prefix-icon="Search" placeholder="搜索名称、地点或设备" aria-label="搜索会议室" />
+      <el-input-number v-model="people" :min="1" :precision="0" controls-position="right" placeholder="参会人数" aria-label="参会人数" />
+      <el-checkbox v-model="instant">仅看免审批</el-checkbox>
+      <el-button link type="primary" @click="reset">重置筛选</el-button>
+    </div>
+    <div v-if="loading" class="glass panel" role="status">正在加载会议室…</div>
+    <div v-else-if="failed" class="glass panel" role="alert">
+      会议室加载失败 <el-button link type="primary" @click="load">重新加载</el-button>
+    </div>
+    <template v-else>
+      <div class="row muted">
+        <span aria-live="polite">共 {{ filtered.length }} 间会议室</span>
+        <el-button link type="primary" :disabled="!!removing" @click="load">刷新列表</el-button>
+      </div>
+      <div v-if="!rooms.length" class="glass panel">暂无会议室，{{ admin ? '可点击上方按钮新增。' : '请联系管理员添加。' }}</div>
+      <div v-else-if="!filtered.length" class="glass panel">
+        没有符合条件的会议室 <el-button link type="primary" @click="reset">清空筛选</el-button>
+      </div>
+      <div v-else class="grid">
+        <article v-for="room in filtered" :key="room.id" class="glass panel card">
+          <div class="row">
+            <h2><el-icon><OfficeBuilding /></el-icon> {{ room.name }}</h2>
+            <span v-if="room.status === 'maintenance'" class="badge pending">维护中</span>
+            <span v-else class="badge" :class="{ pending: room.need_approval }">{{ room.need_approval ? '需审批' : '免审批' }}</span>
+          </div>
+          <div class="muted"><el-icon><Location /></el-icon> {{ room.location || '地点未填写' }}</div>
+          <div><b>{{ room.capacity }}</b> 人 · {{ room.equipment || '未登记设备' }}</div>
+          <div class="muted"><el-icon><Clock /></el-icon> 至少提前 {{ room.min_advance_time % 60 ? room.min_advance_time + ' 分钟' : room.min_advance_time / 60 + ' 小时' }}</div>
+          <div class="row actions">
+            <el-button v-if="admin" link type="danger" :disabled="!!removing" @click="removeRoom(room)">删除</el-button>
+            <el-button type="primary" :disabled="room.status === 'maintenance' || removing === room.id" @click="selected = room">
+              {{ room.status === 'maintenance' ? '暂停预约' : '查看时段并预约' }}
+            </el-button>
+          </div>
+        </article>
+      </div>
+    </template>
+    <RoomBooking v-if="selected" :room="selected" @close="selected = undefined" />
+    <el-dialog class="glass" v-model="adding" title="新增会议室" width="min(460px, 94vw)" top="5vh"
+      :close-on-click-modal="false" :show-close="!saving" :close-on-press-escape="!saving">
+      <el-form label-position="top" :disabled="saving" @submit.prevent="createRoom">
+        <el-form-item label="会议室名称" required><el-input v-model="draft.name" maxlength="100" /></el-form-item>
+        <el-form-item label="地点"><el-input v-model="draft.location" placeholder="楼栋、楼层、房间号" /></el-form-item>
+        <el-form-item label="设备"><el-input v-model="draft.equipment" placeholder="例如投影仪、白板" /></el-form-item>
+        <el-form-item label="容量（人）" required><el-input-number v-model="draft.capacity" :min="1" :precision="0" /></el-form-item>
+        <el-form-item label="至少提前（分钟）" required><el-input-number v-model="draft.min_advance_time" :min="5" :precision="0" /></el-form-item>
+        <el-checkbox v-model="draft.need_approval">预约需要审批</el-checkbox>
+        <p v-if="addError" role="alert">{{ addError }}</p>
+      </el-form>
+      <template #footer>
+        <el-button :disabled="saving" @click="adding = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="createRoom">创建</el-button>
+      </template>
+    </el-dialog>
+  </section>
+</template>
+
 <style scoped>
-.layout { min-height: 100vh; background-color: #f0f2f5; }
-.header { 
-  display: flex; justify-content: space-between; align-items: center; 
-  background: #001529; color: white; padding: 0 20px; 
+.rooms {
+  --el-dialog-border-radius: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: #fff;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.6;
+  color-scheme: dark;
 }
-.logo { font-size: 20px; font-weight: bold; }
-.nav-links { flex: 1; margin-left: 50px; }
-.user-info { font-size: 14px; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.room-card { margin-bottom: 20px; }
-.card-header { display: flex; justify-content: space-between; align-items: center; }
-.actions { margin-top: 20px; display: flex; justify-content: space-between; }
-.busy-info { margin-bottom: 20px; }
-.busy-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.slot-tag { margin-bottom: 5px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+h1, h2 { margin: 0; color: inherit; font-weight: 650; letter-spacing: normal; }
+h1 { font-size: 24px; }
+h2 { font-size: 18px; line-height: 1.4; }
+.panel { padding: 20px; border-radius: 14px; }
+.filters { display: grid; grid-template-columns: 1fr 148px auto auto; align-items: center; gap: 16px; padding: 14px 18px; }
+.filters .el-input-number { width: 100%; }
+.filters .el-checkbox { margin: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.card { display: flex; flex-direction: column; gap: 12px; overflow-wrap: anywhere; }
+.card:hover { box-shadow: 0 0 0 1px var(--el-color-primary-light-5); }
+.badge { flex: none; background: rgba(255,255,255,.06); color: var(--el-color-primary); font-size: 12px; border-radius: 20px; padding: 3px 10px; }
+.pending { color: #ffd08a; background: rgba(255,255,255,.06); }
+.muted { color: #b6c5d9; }
+.el-icon { vertical-align: -2px; color: var(--el-color-primary); }
+.actions { border-top: 1px solid rgba(255,255,255,.12); padding-top: 14px; margin-top: auto; }
+.actions .el-button:last-child { margin-left: auto; }
+[role="alert"] { color: #ffabb1; }
+@media (max-width: 700px) {
+  .filters { grid-template-columns: 1fr auto; gap: 10px; }
+  .filters .el-input { grid-column: 1 / -1; }
+  .filters .el-button { grid-column: 1 / -1; }
+  .panel { padding: 14px; }
+  h1 { font-size: 21px; }
+}
 </style>
