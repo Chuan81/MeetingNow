@@ -29,7 +29,8 @@ const room = await post('rooms', { name: '云杉', capacity: 8, min_advance_time
 const browser = await chromium.launch({ channel: process.platform === 'win32' ? 'msedge' : 'chrome' })
 const errors = []
 async function login(name, path) {
-  const p = await browser.newPage({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
+  const context = await browser.newContext({ locale: 'zh-CN', timezoneId: 'Asia/Shanghai' })
+  const p = await context.newPage()
   p.setDefaultTimeout(12000)
   p.on('pageerror', e => errors.push(e.message))
   const ready = p.waitForEvent('websocket', ws => ws.url().endsWith('/api/events'))
