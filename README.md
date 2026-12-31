@@ -1,8 +1,12 @@
 # MeetingNow
 
+[![CI](https://github.com/Chuan81/MeetingNow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chuan81/MeetingNow/actions/workflows/ci.yml)
+[![Backend coverage minimum 80%](https://img.shields.io/badge/backend%20coverage%20gate-80%25-147d72)](docs/testing.md)
+[![Booking coverage minimum 90%](https://img.shields.io/badge/booking%20coverage%20gate-90%25-147d72)](docs/testing.md)
+
 面向团队的会议室预约系统，使用 Vue 3、TypeScript、Element Plus、Go、Gin、GORM 和 MySQL。界面采用深色毛玻璃风格，支持手机和桌面浏览器。
 
-[使用指南](docs/guide.md) · [部署与维护](docs/deployment.md) · [HTTP 接口](docs/api.md)
+[使用指南](docs/guide.md) · [部署与维护](docs/deployment.md) · [HTTP 接口](docs/api.md) · [后端测试](docs/testing.md)
 
 ## 操作演示
 
@@ -62,7 +66,7 @@ npm run dev
 
 ## 验证
 
-在 `backend` 下运行 `go test ./...` 和 `go vet ./...`。在 `frontend` 下运行 `npm run build` 完成类型检查和打包。
+在 `backend` 下运行 `go test ./...` 和 `go vet ./...`。未配置独立测试库时会跳过 MySQL 集成测试，详见[完整检查](docs/testing.md#完整检查)。在 `frontend` 下运行 `npm run build` 完成类型检查和打包。
 
 端到端测试会写入数据。请使用连接全新临时数据库的本地后端，从项目根目录运行以下命令。
 
