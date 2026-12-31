@@ -14,7 +14,7 @@ function fail(code: number, message: string, authorization?: unknown) {
   const session = useUserStore()
   if (code === 401 && session.token && authorization === 'Bearer ' + session.token) {
     session.logout()
-    window.location.replace('/login')
+    window.location.replace('/login?next=' + encodeURIComponent(window.location.pathname))
   } else {
     ElMessage.error({ message, grouping: true })
   }

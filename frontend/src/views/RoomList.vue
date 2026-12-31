@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Location, Search, Clock, OfficeBuilding } from '@element-plus/icons-vue'
 import request from '../api'
+import { useRefresh } from '../useRefresh'
 import { useUserStore } from '../store/user'
 import RoomBooking from '../components/RoomBooking.vue'
 
@@ -46,6 +47,7 @@ async function load() {
   }
 }
 onMounted(load)
+useRefresh(load)
 
 const adding = ref(false)
 const saving = ref(false)
@@ -137,6 +139,7 @@ async function removeRoom(room: Room) {
           <div><b>{{ room.capacity }}</b> 人 · {{ room.equipment || '未登记设备' }}</div>
           <div class="muted"><el-icon><Clock /></el-icon> 至少提前 {{ room.min_advance_time % 60 ? room.min_advance_time + ' 分钟' : room.min_advance_time / 60 + ' 小时' }}</div>
           <div class="row actions">
+            <RouterLink class="door-link" :to="'/door/' + room.id">门牌</RouterLink>
             <el-button v-if="admin" link type="danger" :disabled="!!removing" @click="removeRoom(room)">删除</el-button>
             <el-button type="primary" :disabled="room.status === 'maintenance' || removing === room.id" @click="selected = room">
               {{ room.status === 'maintenance' ? '暂停预约' : '查看时段并预约' }}
@@ -192,6 +195,7 @@ h2 { font-size: 18px; line-height: 1.4; }
 .pending { color: #ffd08a; background: rgba(255,255,255,.06); }
 .muted { color: #b6c5d9; }
 .el-icon { vertical-align: -2px; color: var(--el-color-primary); }
+.door-link { color: var(--el-color-primary); text-decoration:none; }
 .actions { border-top: 1px solid rgba(255,255,255,.12); padding-top: 14px; margin-top: auto; }
 .actions .el-button:last-child { margin-left: auto; }
 [role="alert"] { color: #ffabb1; }

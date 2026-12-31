@@ -23,6 +23,9 @@ func PublishChanges() gin.HandlerFunc {
 		default:
 			return
 		}
+		if c.GetInt("businessCode") != 0 {
+			return
+		}
 		path := c.FullPath() + "/"
 		if status := c.Writer.Status(); status < 200 || status >= 300 ||
 			!(strings.HasPrefix(path, "/api/bookings/") || strings.HasPrefix(path, "/api/rooms/")) {
@@ -41,8 +44,9 @@ func PublishChanges() gin.HandlerFunc {
 // Events authenticates the first text message, keeping credentials out of URLs.
 func Events(c *gin.Context) {
 	r := c.Request
+	// TLS may terminate at the public reverse proxy. Always match host and port.
 	scheme := "http://"
-	if r.TLS != nil {
+	if r.TLS != nil || strings.HasPrefix(r.Header.Get("Origin"), "https://") {
 		scheme = "https://"
 	}
 	if len(r.Header.Values("Origin")) != 1 || !strings.EqualFold(r.Header.Get("Origin"), scheme+r.Host) {

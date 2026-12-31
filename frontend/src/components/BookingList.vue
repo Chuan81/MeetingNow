@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '../api'
+import CalendarExport from './CalendarExport.vue'
+import { useRefresh } from '../useRefresh'
 
 const props = defineProps<{ admin?: boolean }>()
 const statuses = {
@@ -107,6 +109,7 @@ async function submit(b: Booking, action: keyof typeof actions) {
   }
 }
 
+useRefresh(() => { if (!busy.value) void refresh() })
 let timer: number
 onMounted(() => {
   void refresh()
@@ -126,6 +129,7 @@ onUnmounted(() => window.clearInterval(timer))
         </p>
       </div>
       <div class="tools">
+        <CalendarExport v-if="!admin" :bookings="bookings" />
         <select v-model="filter" aria-label="按预约状态筛选">
           <option value="">全部状态（{{ bookings.length }}）</option>
           <option v-for="(label, key) in statuses" :key="key" :value="key">{{ label }}</option>

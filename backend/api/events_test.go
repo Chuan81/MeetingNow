@@ -59,7 +59,7 @@ func TestEvents(t *testing.T) {
 		res := httptest.NewRecorder()
 		router.ServeHTTP(res, req)
 		want := http.StatusForbidden
-		if origin == server.URL {
+		if origin == server.URL || origin == strings.Replace(server.URL, "http:", "https:", 1) {
 			want = http.StatusBadRequest
 		}
 		if res.Code != want {

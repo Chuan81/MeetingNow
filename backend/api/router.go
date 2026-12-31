@@ -20,6 +20,11 @@ func SetupRouter() *gin.Engine {
 	})
 
 	apiGroup := r.Group("/api")
+	apiGroup.GET("/health", Health)
+	apiGroup.GET("/schedule", AuthMiddleware(), Schedule)
+	apiGroup.GET("/events", Events)
+	apiGroup.GET("/admin/audit", AuthMiddleware(), AdminRequired(), ListAudit)
+	apiGroup.Use(PublishChanges(), AuditTrail())
 	{
 		users := apiGroup.Group("/users")
 		{
@@ -45,7 +50,7 @@ func SetupRouter() *gin.Engine {
 			bookings.GET("/my", GetMyBookings)
 			bookings.PUT("/:id/cancel", CancelBooking)
 			bookings.PUT("/:id/checkin", CheckInBooking) // 新增签到接口
-			
+
 			// Admin only
 			bookings.GET("", AdminRequired(), GetAllBookings)
 			bookings.PUT("/:id/approve", AdminRequired(), ApproveBooking)

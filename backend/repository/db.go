@@ -1,9 +1,8 @@
 package repository
 
 import (
-	"log"
 	"github.com/Chuan81/MeetingNow/backend/config"
-	"github.com/Chuan81/MeetingNow/backend/models"
+	"log"
 
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -20,7 +19,7 @@ func InitDB() {
 	}
 
 	// Auto Migrate
-	err = DB.AutoMigrate(&models.User{}, &models.Room{}, &models.Booking{})
+	err = Migrate(DB)
 	if err != nil {
 		log.Fatalf("Failed to migrate database: %v", err)
 	}

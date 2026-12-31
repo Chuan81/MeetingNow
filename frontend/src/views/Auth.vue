@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import request from '../api'
 import { useUserStore } from '../store/user'
@@ -8,6 +8,7 @@ import { useUserStore } from '../store/user'
 const props = defineProps<{ register?: boolean }>()
 const session = useUserStore()
 const router = useRouter()
+const route = useRoute()
 const username = ref('')
 const password = ref('')
 const email = ref('')
@@ -22,11 +23,12 @@ async function submit() {
     if (props.register) {
       await request.post('/users/register', { ...credentials, email: email.value.trim() })
       ElMessage.success('注册成功，请登录')
-      await router.replace('/login')
+      await router.replace({ path: '/login', query: route.query })
     } else {
       const { data } = await request.post('/users/login', credentials)
       session.setLogin(data.user, data.token)
-      await router.replace('/rooms')
+      const next = route.query.next
+      await router.replace(typeof next === 'string' && /^\/(scan\/\d+|door\/\d+|rooms|timeline|my\/bookings|admin\/(bookings|audit))$/.test(next) ? next : '/overview')
     }
   } catch {
     // The API interceptor displays request errors.
@@ -48,7 +50,7 @@ async function submit() {
         :autocomplete="register ? 'new-password' : 'current-password'" :placeholder="register ? '至少 6 个字符' : '输入密码'"></label>
       <el-button type="primary" native-type="submit" :loading="busy">{{ register ? '注册' : '登录' }}</el-button>
       <footer>{{ register ? '已有账号？' : '还没有账号？' }}
-        <RouterLink :to="register ? '/login' : '/register'">{{ register ? '登录' : '立即注册' }}</RouterLink>
+        <RouterLink :to="{ path: register ? '/login' : '/register', query: route.query }">{{ register ? '登录' : '立即注册' }}</RouterLink>
       </footer>
     </form>
   </main>

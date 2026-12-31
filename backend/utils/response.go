@@ -11,6 +11,7 @@ type Response struct {
 }
 
 func Success(c *gin.Context, data interface{}) {
+	c.Set("businessCode", 0)
 	c.JSON(200, Response{
 		Code: 0,
 		Msg:  "success",
@@ -19,6 +20,7 @@ func Success(c *gin.Context, data interface{}) {
 }
 
 func Error(c *gin.Context, code int, msg string) {
+	c.Set("businessCode", code)
 	c.JSON(200, Response{
 		Code: code,
 		Msg:  msg,

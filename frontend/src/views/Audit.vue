@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
+import { ElOption, ElSelect, ElPagination, ElLoadingDirective as vLoading } from 'element-plus'
 import api from '../api'
 import { useUserStore } from '../store/user'
 

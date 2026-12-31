@@ -2,13 +2,17 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '../api'
+import { useRefresh } from '../useRefresh'
 
 const props = defineProps<{
+  initialStart?: number
+  initialEnd?: number
   room: { id: number; name: string; min_advance_time: number; need_approval: boolean }
 }>()
 const emit = defineEmits<{ close: [] }>()
 const visible = ref(true)
 const title = ref('')
+const weeks = ref(1)
 const saving = ref(false)
 const loading = ref(true)
 const failed = ref(false)
@@ -21,9 +25,9 @@ const earliest = () => Date.now() + props.room.min_advance_time * minute
 function local(ms: number) {
   return new Date(ms - new Date(ms).getTimezoneOffset() * minute).toISOString().slice(0, 16)
 }
-const initial = Math.ceil((earliest() + minute) / (15 * minute)) * 15 * minute
+const initial = props.initialStart ?? Math.ceil((earliest() + minute) / (15 * minute)) * 15 * minute
 const start = ref(local(initial))
-const end = ref(local(initial + 60 * minute))
+const end = ref(local(props.initialEnd ?? initial + 60 * minute))
 const from = computed(() => Date.parse(start.value))
 const to = computed(() => Date.parse(end.value))
 const daySlots = computed(() => {
@@ -43,8 +47,12 @@ function validateTime() {
   if (!Number.isFinite(from.value) || !Number.isFinite(to.value)) return '请选择完整的开始和结束时间'
   if (to.value <= from.value) return '结束时间须晚于开始时间'
   if (from.value < earliest()) return '最早可预约 ' + local(Math.ceil(earliest() / minute) * minute).replace('T', ' ')
-  const conflict = slots.value.find(slot => slot.start < to.value && slot.end > from.value)
-  return conflict ? '与已占用时段冲突：' + range(conflict) : ''
+  for (let i = 0; i < weeks.value; i++) {
+    const offset = i * 7 * 86400000
+    const conflict = slots.value.find(slot => slot.start < to.value + offset && slot.end > from.value + offset)
+    if (conflict) return '与已占用时段冲突：' + range(conflict)
+  }
+  return ''
 }
 const warning = computed(validateTime)
 
@@ -65,6 +73,7 @@ async function refresh() {
   }
 }
 onMounted(refresh)
+useRefresh(() => { if (!saving.value) void refresh() })
 
 function suggest() {
   const duration = to.value > from.value ? to.value - from.value : 60 * minute
@@ -85,7 +94,7 @@ async function submit() {
   saving.value = true
   try {
     await request.post('/bookings', {
-      room_id: props.room.id, title: title.value.trim(),
+      room_id: props.room.id, repeat_weeks: weeks.value, title: title.value.trim(),
       start_time: new Date(from.value).toISOString(), end_time: new Date(to.value).toISOString(),
     })
     ElMessage.success(props.room.need_approval ? '预约已提交，等待审批' : '预约成功')
@@ -118,6 +127,14 @@ async function submit() {
         <el-button v-for="n in [30, 60, 90]" :key="n" :disabled="saving || !start"
           @click="end = local(from + n * minute); error = ''">{{ n }} 分钟</el-button>
       </div>
+      <label>重复预约
+        <select v-model.number="weeks" :disabled="saving">
+          <option :value="1">仅本次</option>
+          <option :value="2">每周一次，共 2 次</option>
+          <option :value="3">每周一次，共 3 次</option>
+        </select>
+      </label>
+      <small v-if="weeks > 1">从本次起每隔 168 小时预约一次。任一次冲突或超出额度，整组均不提交。</small>
       <div class="schedule" aria-live="polite">
         <span v-if="loading">正在核对占用时段…</span>
         <div v-else-if="failed">占用信息加载失败 <el-button link type="primary" @click="refresh">重试</el-button></div>
@@ -149,8 +166,9 @@ async function submit() {
 strong { font-size: 18px; color: white; }
 .times { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 10px; }
 label { display: grid; gap: 5px; color: white; min-width: 0; }
-input, .schedule { background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px; }
-input { color-scheme: dark; color: white; border: 1px solid rgba(255,255,255,.18); width: 100%; min-width: 0; box-sizing: border-box; }
+input, select, .schedule { background: rgba(255,255,255,.06); border-radius: 10px; padding: 10px; }
+option { background:#16263b; }
+input, select { color-scheme: dark; color: white; border: 1px solid rgba(255,255,255,.18); width: 100%; min-width: 0; box-sizing: border-box; }
 .options { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
 .options .el-button { margin: 0; flex: auto; }
 .schedule .el-button { flex: none; }

@@ -24,3 +24,7 @@ Thumbs.db
 node_modules/
 dist/
 backend/coverage.out
+/.env
+/.env.*
+!/.env.example
+/backups/
