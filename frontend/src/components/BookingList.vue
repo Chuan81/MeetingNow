@@ -30,7 +30,7 @@ const pending = computed(() => bookings.value.filter(b => b.status === 'pending'
 const ready = computed(() => bookings.value.filter(canCheckIn).length)
 
 function canCheckIn(b: Booking) {
-  return b.status === 'approved' && Math.abs(now.value - Date.parse(b.start_time)) <= halfHour
+  return b.status === 'approved' && now.value < Date.parse(b.end_time) && Math.abs(now.value - Date.parse(b.start_time)) <= halfHour
 }
 
 function priority(b: Booking) {
@@ -58,8 +58,9 @@ function meetingTime(b: Booking) {
 }
 function checkInHint(b: Booking) {
   const start = Date.parse(b.start_time)
-  if (now.value > start + halfHour) return '签到已截止，请刷新状态'
-  return '签到时段 ' + range(start - halfHour, start + halfHour)
+  const cutoff = Math.min(start + halfHour, Date.parse(b.end_time))
+  if (now.value >= Date.parse(b.end_time) || now.value > cutoff) return '签到已截止，请刷新状态'
+  return '签到时段 ' + range(start - halfHour, cutoff)
 }
 
 async function refresh() {
