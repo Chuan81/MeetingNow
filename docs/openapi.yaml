@@ -1,0 +1,634 @@
+openapi: 3.0.3
+info:
+  title: MeetingNow 会议室预约 API
+  version: '2.0.0'
+  description: |
+    除健康检查和 WebSocket 握手外，服务以 HTTP 200 返回 JSON，客户端须检查响应体的 code。
+    0 表示成功。400 表示参数、时间或状态无效，401 表示凭据无效，403 表示权限或额度不足，
+    404 表示资源不存在，409 表示会议室不可用或时段冲突，500 表示服务内部错误。
+    登录后使用 data.token 作为 Bearer 令牌。时间均使用带时区的 RFC 3339 格式。
+servers:
+  - url: /api
+security:
+  - bearerAuth: []
+paths:
+  /admin/audit:
+    get:
+      operationId: listAudit
+      summary: 管理员按操作时间倒序查看已登录用户的会议室和预约写操作
+      parameters:
+        - {name: page, in: query, schema: {type: integer, minimum: 1, default: 1}}
+        - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: username, in: query, schema: {type: string}}
+        - {name: method, in: query, schema: {type: string}}
+        - {name: resource, in: query, schema: {type: string, enum: [rooms, bookings]}}
+        - {name: result, in: query, schema: {type: string, enum: [success, failure]}}
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BusinessError'
+                  - allOf:
+                      - $ref: '#/components/schemas/Success'
+                      - type: object
+                        properties:
+                          data:
+                            type: object
+                            properties:
+                              total: {type: integer}
+                              page: {type: integer}
+                              page_size: {type: integer}
+                              items:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    id: {type: integer}
+                                    user_id: {type: integer}
+                                    username: {type: string}
+                                    path: {type: string}
+                                    method: {type: string}
+                                    code: {type: integer}
+                                    created_at: {type: string, format: date-time}
+  /health:
+    get:
+      operationId: health
+      summary: 检查数据库连接
+      security: []
+      responses:
+        '200':
+          description: 服务可用
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [ok]}
+        '503':
+          description: 数据库不可用
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: {type: string, enum: [unavailable]}
+  /events:
+    get:
+      operationId: events
+      summary: 通过同源 WebSocket 订阅变更
+      security: []
+      description: |
+        使用 ws 或 wss 连接 /api/events。握手无需 Bearer 请求头，禁止将令牌放入 URL。
+        升级后 5 秒内首个文本帧发送原始 JWT（不加 Bearer 前缀），认证成功后收到 ready。
+        服务端每 20 秒发送 ping，客户端以文本 pong 应答。认证失败、令牌过期或心跳超时会断开连接。
+        收到 refresh 时重新查询会议室和预约数据。前端在 window 上派发 meetingnow:refresh。
+        通知可能合并，不包含业务数据，也不代表写入成功。
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema: {type: string, format: uri}
+          description: 主机及端口必须与服务一致，允许在反向代理终止 HTTPS。
+        - name: Upgrade
+          in: header
+          required: true
+          schema: {type: string, enum: [websocket]}
+      responses:
+        '101':
+          description: 已切换至 WebSocket，等待首帧认证
+        '400':
+          description: 未请求 WebSocket 升级或握手无效
+        '403':
+          description: Origin 缺失、重复或非同源
+  /schedule:
+    get:
+      operationId: getSchedule
+      summary: 查询全部会议室在指定时间段内的日程
+      description: |
+        start 必须早于 end，跨度最多 8 天（192 小时），否则返回业务码 400。
+        data 直接为按会议室编号升序排列的数组。无占用时 slots 为 []。
+        仅返回与 [start, end) 重叠的时段，按开始时间、编号升序排列，保留原始起止时间。
+        包含有效待审批、已通过、已签到和已完成的预约，已签到且已结束的按已完成返回。
+        排除已过期（含已结束或超过签到期限仍未签到）、已拒绝和已撤销的预约。
+      parameters:
+        - name: start
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+          example: '2030-06-01T00:00:00Z'
+        - name: end
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+          example: '2030-06-08T00:00:00Z'
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ScheduleRoomListSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /users/register:
+    post:
+      operationId: register
+      summary: 注册用户
+      description: 首位注册用户为管理员，之后为普通员工。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UserSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /users/login:
+    post:
+      operationId: login
+      summary: 登录并获取令牌
+      description: 用户名或密码错误时返回业务码 401。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SessionSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /users/me:
+    get:
+      operationId: getCurrentUser
+      summary: 获取当前用户资料
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/UserSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /rooms:
+    get:
+      operationId: getRooms
+      summary: 列出会议室
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/RoomListSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+    post:
+      operationId: createRoom
+      summary: 管理员新建会议室
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomRequest'
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/RoomSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /rooms/{id}:
+    parameters:
+      - $ref: '#/components/parameters/RoomId'
+    put:
+      operationId: updateRoom
+      summary: 管理员全量更新会议室可编辑字段
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoomRequest'
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/RoomSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+    delete:
+      operationId: deleteRoom
+      summary: 管理员删除会议室
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/DeletionSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /rooms/{id}/bookings:
+    parameters:
+      - $ref: '#/components/parameters/RoomId'
+    get:
+      operationId: getRoomBookings
+      summary: 按开始时间升序查询会议室有效占用
+      description: 只含未结束的已签到预约及仍在签到期限内或尚未开始的待审批、已通过预约。
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ActiveSlotListSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /bookings:
+    post:
+      operationId: createBooking
+      summary: 创建单次或每周重复预约
+      description: |
+        开始时间须在未来并满足会议室提前量，结束时间须晚于开始时间。需审批时初始状态为 pending，否则为 approved。
+        每次间隔 168 小时，整组在同一事务中创建。超出个人在该会议室的有效预约上限返回业务码 403，
+        房间不可用或任一次时段冲突返回业务码 409。任何一次失败都会回滚整组。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
+      responses:
+        '200':
+          description: 成功时 data 仅为首次预约对象。失败时检查业务码。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BookingSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+    get:
+      operationId: getAllBookings
+      summary: 管理员查询全部预约及会议室、申请人信息
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BookingListSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /bookings/my:
+    get:
+      operationId: getMyBookings
+      summary: 查询本人预约及会议室信息
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BookingListSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /bookings/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    put:
+      operationId: approveBooking
+      summary: 管理员通过或拒绝待审批预约
+      description: 预约须尚未结束且未超过开始后 30 分钟。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BookingSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /bookings/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    put:
+      operationId: cancelBooking
+      summary: 本人或管理员撤销待审批或已通过的预约
+      description: 预约须尚未结束且未超过开始后 30 分钟。
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BookingSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+  /bookings/{id}/checkin:
+    parameters:
+      - $ref: '#/components/parameters/BookingId'
+    put:
+      operationId: checkinBooking
+      summary: 本人或管理员为已通过的预约签到
+      description: 预约须尚未结束且未超过开始后 30 分钟。最早可在开始前 30 分钟签到。
+      responses:
+        '200':
+          description: 业务成功或失败，检查 code。
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/BookingSuccess'
+                  - $ref: '#/components/schemas/BusinessError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    RoomId:
+      name: id
+      in: path
+      description: 会议室编号
+      required: true
+      schema: {type: integer, minimum: 1}
+    BookingId:
+      name: id
+      in: path
+      description: 预约编号
+      required: true
+      schema: {type: integer, minimum: 1}
+  schemas:
+    BusinessError:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code: {type: integer, enum: [400, 401, 403, 404, 409, 500]}
+        msg: {type: string}
+        data: {type: object, nullable: true, enum: [null]}
+      example: {code: 409, msg: 该时段已有预约, data: null}
+    Success:
+      type: object
+      required: [code, msg, data]
+      properties:
+        code: {type: integer, enum: [0]}
+        msg: {type: string, example: success}
+        data: {}
+    ScheduleRoomListSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/ScheduleRoom'
+    UserSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/User'
+    SessionSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Session'
+    RoomListSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Room'
+    RoomSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Room'
+    DeletionSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Deletion'
+    ActiveSlotListSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/ActiveSlot'
+    BookingSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              $ref: '#/components/schemas/Booking'
+    BookingListSuccess:
+      allOf:
+        - $ref: '#/components/schemas/Success'
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Booking'
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 50}
+        password: {type: string, format: password, minLength: 1}
+    RegisterRequest:
+      allOf:
+        - $ref: '#/components/schemas/LoginRequest'
+        - type: object
+          required: [email]
+          properties:
+            email: {type: string, format: email, maxLength: 100}
+            password: {type: string, minLength: 6, description: UTF-8 编码不超过 72 字节}
+    Session:
+      type: object
+      required: [token, user]
+      properties:
+        token: {type: string}
+        user:
+          $ref: '#/components/schemas/UserSummary'
+    UserSummary:
+      type: object
+      required: [id, username, role]
+      properties:
+        id: {type: integer}
+        username: {type: string}
+        role: {type: string, enum: [employee, admin]}
+    Timestamps:
+      type: object
+      required: [created_at, updated_at]
+      properties:
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserSummary'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [email]
+          properties:
+            email: {type: string, format: email}
+    RoomRequest:
+      type: object
+      required: [name, capacity]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100, description: 名称须唯一}
+        capacity: {type: integer, minimum: 1}
+        location: {type: string}
+        equipment: {type: string}
+        need_approval: {type: boolean, default: false}
+        min_advance_time: {type: integer, description: 提前分钟数，省略或小于 5 时按 5 处理}
+    RoomInfo:
+      type: object
+      required: [id, name, location, equipment, capacity, status, need_approval, min_advance_time]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        location: {type: string}
+        equipment: {type: string}
+        capacity: {type: integer}
+        status: {type: string, example: available}
+        need_approval: {type: boolean}
+        min_advance_time: {type: integer, description: 最少提前分钟数}
+    Room:
+      allOf:
+        - $ref: '#/components/schemas/RoomInfo'
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [max_active_bookings]
+          properties:
+            max_active_bookings: {type: integer, description: 每人在该会议室的有效预约上限}
+    ScheduleRoom:
+      allOf:
+        - $ref: '#/components/schemas/RoomInfo'
+        - type: object
+          required: [slots]
+          properties:
+            slots:
+              type: array
+              items:
+                $ref: '#/components/schemas/Slot'
+    Slot:
+      type: object
+      required: [id, start_time, end_time, status]
+      properties:
+        id: {type: integer, description: 预约编号}
+        start_time: {type: string, format: date-time}
+        end_time: {type: string, format: date-time}
+        status: {type: string, enum: [pending, approved, checked_in, completed]}
+    ActiveSlot:
+      allOf:
+        - $ref: '#/components/schemas/Slot'
+        - type: object
+          properties:
+            status: {type: string, enum: [pending, approved, checked_in]}
+    Deletion:
+      type: object
+      required: [deleted]
+      properties:
+        deleted: {type: boolean, enum: [true]}
+    BookingRequest:
+      type: object
+      required: [room_id, title, start_time, end_time]
+      properties:
+        room_id: {type: integer, minimum: 1}
+        title: {type: string, minLength: 1, description: 去除首尾空白后不能为空}
+        start_time: {type: string, format: date-time}
+        end_time: {type: string, format: date-time}
+        repeat_weeks:
+          type: integer
+          minimum: 0
+          maximum: 3
+          default: 0
+          description: 每周一次的总周数（含首次）。省略、0 或 1 均只预约一次，2 或 3 分别预约两次或三次。
+      example:
+        room_id: 1
+        title: 项目周会
+        start_time: '2030-06-12T10:00:00+08:00'
+        end_time: '2030-06-12T10:30:00+08:00'
+        repeat_weeks: 3
+    ApprovalRequest:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [approved, rejected]}
+    Booking:
+      allOf:
+        - $ref: '#/components/schemas/Timestamps'
+        - type: object
+          required: [id, room_id, user_id, title, start_time, end_time, status, checked_in]
+          properties:
+            id: {type: integer}
+            room_id: {type: integer}
+            user_id: {type: integer}
+            title: {type: string}
+            start_time: {type: string, format: date-time}
+            end_time: {type: string, format: date-time}
+            status: {type: string, enum: [pending, approved, rejected, cancelled, checked_in, completed, expired]}
+            checked_in: {type: boolean}
+            room:
+              description: 列表查询加载会议室，其他操作可能返回零值对象。
+              allOf:
+                - $ref: '#/components/schemas/Room'
+            user:
+              description: 仅管理员查询全部预约时加载申请人，其他操作可能返回零值对象。
+              type: object
+              properties:
+                id: {type: integer}
+                username: {type: string}
+                email: {type: string}
+                role: {type: string}
+                created_at: {type: string, format: date-time}
+                updated_at: {type: string, format: date-time}
