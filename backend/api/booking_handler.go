@@ -17,10 +17,11 @@ import (
 )
 
 type BookingReq struct {
-	RoomID    uint      `json:"room_id" binding:"required"`
-	StartTime time.Time `json:"start_time" binding:"required"`
-	EndTime   time.Time `json:"end_time" binding:"required"`
-	Title     string    `json:"title" binding:"required"`
+	RepeatWeeks int       `json:"repeat_weeks,omitempty"`
+	RoomID      uint      `json:"room_id" binding:"required"`
+	StartTime   time.Time `json:"start_time" binding:"required"`
+	EndTime     time.Time `json:"end_time" binding:"required"`
+	Title       string    `json:"title" binding:"required"`
 }
 
 type bookingError struct {
@@ -43,6 +44,12 @@ func bookingResponse(c *gin.Context, data any, err error) {
 }
 
 func (req *BookingReq) validate() error {
+	if req.RepeatWeeks < 0 || req.RepeatWeeks > 3 {
+		return bookingError{400, "预约次数须为1至3次（含首次）"}
+	}
+	if req.RepeatWeeks == 0 {
+		req.RepeatWeeks = 1
+	}
 	req.Title = strings.TrimSpace(req.Title)
 	if req.Title == "" || req.RoomID == 0 {
 		return bookingError{400, "请选择会议室并填写会议主题"}
@@ -90,39 +97,61 @@ func CreateBooking(c *gin.Context) {
 			return bookingError{400, "请预约未来时段，至少提前 " + strconv.Itoa(room.MinAdvanceTime) + " 分钟"}
 		}
 
-		// 不依赖列表查询触发清理。已签到仍占用时段，个人额度沿用待审批和已批准两种状态。
-		var overlaps []models.Booking
-		// 锁定重叠记录后再判断超时，等待截止时间附近正在提交的签到。
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
-			Select("status", "start_time").
-			Where("room_id = ? AND start_time < ? AND end_time > ?", room.ID, req.EndTime, req.StartTime).
-			Where("status IN ('pending','approved','checked_in')").
-			Find(&overlaps).Error; err != nil {
-			return err
-		}
-		for _, other := range overlaps {
-			if other.Status == "checked_in" || !now.After(other.StartTime.Add(checkInWindow)) {
-				return bookingError{409, "该时段已有预约"}
-			}
-		}
-		var count int64
-		if err := tx.Model(&models.Booking{}).
-			Where("room_id = ? AND user_id = ? AND status IN ('pending','approved')", room.ID, uid).
-			Where("end_time > ? AND start_time >= ?", now, now.Add(-checkInWindow)).
-			Count(&count).Error; err != nil {
-			return err
-		}
-		if count >= int64(room.MaxActiveBookings) {
-			return bookingError{403, "您在该会议室的有效预约已达上限"}
-		}
 		status := "approved"
 		if room.NeedApproval {
 			status = "pending"
 		}
-		booking = models.Booking{RoomID: room.ID, UserID: uid, StartTime: req.StartTime, EndTime: req.EndTime, Title: req.Title, Status: status}
-		return tx.Create(&booking).Error
+		for i := 0; i < req.RepeatWeeks; i++ {
+			// 固定间隔 168 小时，跨夏令时仍保持同一 UTC 时刻。
+			offset := time.Duration(i) * 7 * 24 * time.Hour
+			current := models.Booking{
+				RoomID: room.ID, UserID: uid, Title: req.Title, Status: status,
+				StartTime: req.StartTime.Add(offset), EndTime: req.EndTime.Add(offset),
+			}
+			if err := checkBookingSlot(tx, current, now); err != nil {
+				return err
+			}
+			if i == 0 {
+				var count int64
+				if err := tx.Model(&models.Booking{}).
+					Where("room_id = ? AND user_id = ? AND status IN ('pending','approved')", room.ID, uid).
+					Where("end_time > ? AND start_time >= ?", now, now.Add(-checkInWindow)).
+					Count(&count).Error; err != nil {
+					return err
+				}
+				if count+int64(req.RepeatWeeks) > int64(room.MaxActiveBookings) {
+					return bookingError{403, "您在该会议室的有效预约已达上限"}
+				}
+			}
+			if err := tx.Create(&current).Error; err != nil {
+				return err
+			}
+			if i == 0 {
+				booking = current
+			}
+		}
+		return nil
 	})
 	bookingResponse(c, booking, err)
+}
+
+func checkBookingSlot(tx *gorm.DB, b models.Booking, now time.Time) error {
+	// 不依赖列表查询触发清理。已签到仍占用时段，个人额度沿用待审批和已批准两种状态。
+	var overlaps []models.Booking
+	// 锁定重叠记录后再判断超时，等待截止时间附近正在提交的签到。
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Select("status", "start_time").
+		Where("room_id = ? AND start_time < ? AND end_time > ?", b.RoomID, b.EndTime, b.StartTime).
+		Where("status IN ('pending','approved','checked_in')").
+		Find(&overlaps).Error; err != nil {
+		return err
+	}
+	for _, other := range overlaps {
+		if other.Status == "checked_in" || !now.After(other.StartTime.Add(checkInWindow)) {
+			return bookingError{409, "该时段已有预约"}
+		}
+	}
+	return nil
 }
 
 const checkInWindow = 30 * time.Minute
