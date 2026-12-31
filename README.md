@@ -2,6 +2,27 @@
 
 面向团队的会议室预约系统，使用 Vue 3、TypeScript、Element Plus、Go、Gin、GORM 和 MySQL。界面采用深色毛玻璃风格，支持手机和桌面浏览器。
 
+[使用指南](docs/guide.md) · [部署与维护](docs/deployment.md) · [HTTP 接口](docs/api.md)
+
+## 操作演示
+
+按设备筛选会议室，设置会议时长并提交预约。以下动图录制自本地生产构建，使用虚构账号与模拟数据。
+
+![筛选会议室并预约](docs/media/reserve.gif)
+
+<details>
+<summary>查看签到和管理员审批演示</summary>
+
+### 会议签到
+
+![确认签到](docs/media/checkin.gif)
+
+### 管理员审批
+
+![通过预约并筛选待审批申请](docs/media/review.gif)
+
+</details>
+
 ## 使用流程
 
 - 管理员新增会议室，设置容量、设备、审批要求和最短提前时间（至少 5 分钟）。
